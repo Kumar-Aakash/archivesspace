@@ -46,32 +46,33 @@ module JobsHelper
     json_model.match?(/agent|location|subject/)
   end
 
-  # Absolute staff URL for a background-job output file. The indexer stores the
-  # route with a leading slash ("/jobs/:id/file/:file"); the extension query is
-  # what JobsController#download_file uses to name the download.
+  # Root-relative staff path for a background-job output file. The indexer
+  # stores "/jobs/:id/file/:file". The extension query is what
+  # JobsController#download_file uses to name the download.
   def job_file_link(path, filename)
     extension = File.extname(filename.to_s)
-    query = extension.blank? ? nil : "?ext=#{extension}"
-    absolute_staff_url(path, query)
+    query = extension.blank? ? nil : "ext=#{extension}"
+    staff_path(path, query)
   end
 
   def link_for_resource(uri)
     id = JSONModel(:resource).id_for(uri)
-    absolute_staff_url("resources/#{id}/edit#tree::resource_#{id}")
+    staff_path("/resources/#{id}/edit", nil, "tree::resource_#{id}")
   end
 
   private
 
-  # AppConfig[:frontend_proxy_url] is documented without a trailing slash, and
-  # job file paths from the indexer start with "/". URI.join drops the proxy
-  # path in both cases: an absolute reference replaces the base path, and a
-  # relative reference replaces the last segment of a base that does not end
-  # in "/". Force a trailing slash on the base and a relative reference so the
-  # path (for example "/staff") is kept.
-  def absolute_staff_url(path, query = nil)
-    base = "#{AppConfig[:frontend_proxy_url].to_s.sub(%r{/+\z}, '')}/"
-    relative = path.to_s.sub(%r{\A/+}, '')
-    uri = query.nil? || query.empty? ? URI.join(base, relative) : URI.join(base, relative, query)
-    uri.to_s
+  # Same prefix the staff routes and the job show page use. It is derived from
+  # AppConfig[:frontend_proxy_url]. A root-relative link stays on the host the
+  # browser is already using. URI.join against the absolute proxy URL drops a
+  # path such as "/staff" when the reference starts with "/".
+  def staff_path(path, query = nil, fragment = nil)
+    prefix = AppConfig[:frontend_proxy_prefix].to_s.sub(%r{/+\z}, '')
+    relative = path.to_s
+    relative = "/#{relative}" unless relative.start_with?('/')
+    href = "#{prefix}#{relative}"
+    href = "#{href}?#{query}" if query && !query.empty?
+    href = "#{href}##{fragment}" if fragment && !fragment.empty?
+    href
   end
 end
