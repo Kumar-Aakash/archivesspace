@@ -51,7 +51,7 @@ module JobsHelper
   # JobsController#download_file uses to name the download.
   def job_file_link(path, filename)
     extension = File.extname(filename.to_s)
-    query = extension.blank? ? nil : "ext=#{extension}"
+    query = extension.blank? ? nil : "ext=#{ERB::Util.url_encode(extension)}"
     staff_path(path, query)
   end
 
@@ -63,14 +63,15 @@ module JobsHelper
   private
 
   # Same prefix the staff routes and the job show page use. It is derived from
-  # AppConfig[:frontend_proxy_url]. A root-relative link stays on the host the
-  # browser is already using. URI.join against the absolute proxy URL drops a
-  # path such as "/staff" when the reference starts with "/".
+  # AppConfig[:frontend_proxy_url]. The result is always a root-relative path
+  # on the host the browser is already using. Leading slashes are removed so a
+  # stored "https://..." or "//host/..." value cannot leave this host, and each
+  # segment is percent-encoded.
   def staff_path(path, query = nil, fragment = nil)
     prefix = AppConfig[:frontend_proxy_prefix].to_s.sub(%r{/+\z}, '')
-    relative = path.to_s
-    relative = "/#{relative}" unless relative.start_with?('/')
-    href = "#{prefix}#{relative}"
+    segments = path.to_s.sub(%r{\A/+}, '').split('/', -1)
+    encoded = segments.map { |segment| ERB::Util.url_encode(segment) }.join('/')
+    href = "#{prefix}/#{encoded}"
     href = "#{href}?#{query}" if query && !query.empty?
     href = "#{href}##{fragment}" if fragment && !fragment.empty?
     href

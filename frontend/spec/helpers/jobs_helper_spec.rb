@@ -131,6 +131,44 @@ describe JobsHelper do
         expect(helper.job_file_link('jobs/15/file/16', 'ead.xml'))
           .to eq('/staff/jobs/15/file/16?ext=.xml')
       end
+
+      it 'keeps a full https value under the staff prefix' do
+        link = helper.job_file_link('https://evil.example/x', 'a.xml')
+
+        expect(link).to eq('/staff/https%3A//evil.example/x?ext=.xml')
+        expect(link).not_to start_with('http')
+        expect(link).not_to start_with('//')
+      end
+
+      it 'keeps a full https value on this host when there is no proxy path' do
+        allow(AppConfig).to receive(:[]).with(:frontend_proxy_url).and_return('http://localhost:8080')
+
+        link = helper.job_file_link('https://evil.example/x', 'a.xml')
+
+        expect(link).to eq('/https%3A//evil.example/x?ext=.xml')
+        expect(link).not_to start_with('//')
+      end
+
+      it 'keeps a protocol-relative value under the staff prefix' do
+        link = helper.job_file_link('//evil.example/x', 'a.xml')
+
+        expect(link).to eq('/staff/evil.example/x?ext=.xml')
+        expect(link).not_to start_with('//')
+      end
+
+      it 'keeps a protocol-relative value on this host when there is no proxy path' do
+        allow(AppConfig).to receive(:[]).with(:frontend_proxy_url).and_return('http://localhost:8080')
+
+        link = helper.job_file_link('//evil.example/x', 'a.xml')
+
+        expect(link).to eq('/evil.example/x?ext=.xml')
+        expect(link).not_to start_with('//')
+      end
+
+      it 'percent-encodes spaces and reserved characters in the file path' do
+        expect(helper.job_file_link('/jobs/15/file/my file&"id"', 'report.xml'))
+          .to eq('/staff/jobs/15/file/my%20file%26%22id%22?ext=.xml')
+      end
     end
 
     describe '#link_for_resource' do
