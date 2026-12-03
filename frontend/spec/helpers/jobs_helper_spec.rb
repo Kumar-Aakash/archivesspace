@@ -54,4 +54,66 @@ describe JobsHelper do
       expect(helper.job_download_files(job, [1])).to eq([[1, '.xlsx']])
     end
   end
+
+  describe 'staff links behind a frontend proxy' do
+    before do
+      allow(AppConfig).to receive(:[]).and_call_original
+      allow(AppConfig).to receive(:[]).with(:frontend_proxy_url).and_return('https://our.custom.domain/staff')
+    end
+
+    describe '#job_file_link' do
+      it 'keeps the proxy path on the absolute file path stored by the indexer' do
+        expect(helper.job_file_link('/jobs/15/file/16', 'ead.xml'))
+          .to eq('https://our.custom.domain/staff/jobs/15/file/16?ext=.xml')
+      end
+
+      it 'keeps a single proxy path when the configured URL already ends with a slash' do
+        allow(AppConfig).to receive(:[]).with(:frontend_proxy_url).and_return('https://our.custom.domain/staff/')
+
+        expect(helper.job_file_link('/jobs/15/file/16', 'ead.xml'))
+          .to eq('https://our.custom.domain/staff/jobs/15/file/16?ext=.xml')
+      end
+
+      it 'omits the extension query when the filename has none' do
+        expect(helper.job_file_link('/jobs/15/file/16', 'myEAD'))
+          .to eq('https://our.custom.domain/staff/jobs/15/file/16')
+      end
+
+      it 'does not treat a leading-dot filename as an extension' do
+        expect(helper.job_file_link('/jobs/15/file/16', '.xml'))
+          .to eq('https://our.custom.domain/staff/jobs/15/file/16')
+      end
+
+      it 'preserves the extension characters, including case' do
+        expect(helper.job_file_link('/jobs/2/file/9', 'data.CSV'))
+          .to eq('https://our.custom.domain/staff/jobs/2/file/9?ext=.CSV')
+      end
+
+      it 'joins a proxy URL that has no extra path' do
+        allow(AppConfig).to receive(:[]).with(:frontend_proxy_url).and_return('http://localhost:3000')
+
+        expect(helper.job_file_link('/jobs/15/file/16', 'report.pdf'))
+          .to eq('http://localhost:3000/jobs/15/file/16?ext=.pdf')
+      end
+
+      it 'keeps every segment of a nested proxy path' do
+        allow(AppConfig).to receive(:[]).with(:frontend_proxy_url).and_return('https://our.custom.domain/aspace/staff')
+
+        expect(helper.job_file_link('/jobs/15/file/16', 'ead.xml'))
+          .to eq('https://our.custom.domain/aspace/staff/jobs/15/file/16?ext=.xml')
+      end
+
+      it 'accepts a file path that is already relative' do
+        expect(helper.job_file_link('jobs/15/file/16', 'ead.xml'))
+          .to eq('https://our.custom.domain/staff/jobs/15/file/16?ext=.xml')
+      end
+    end
+
+    describe '#link_for_resource' do
+      it 'keeps the proxy path and the tree fragment for a resource cited by a job' do
+        expect(helper.link_for_resource('/repositories/2/resources/34'))
+          .to eq('https://our.custom.domain/staff/resources/34/edit#tree::resource_34')
+      end
+    end
+  end
 end

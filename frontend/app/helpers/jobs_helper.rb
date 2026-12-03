@@ -46,10 +46,32 @@ module JobsHelper
     json_model.match?(/agent|location|subject/)
   end
 
+  # Absolute staff URL for a background-job output file. The indexer stores the
+  # route with a leading slash ("/jobs/:id/file/:file"); the extension query is
+  # what JobsController#download_file uses to name the download.
+  def job_file_link(path, filename)
+    extension = File.extname(filename.to_s)
+    query = extension.blank? ? nil : "?ext=#{extension}"
+    absolute_staff_url(path, query)
+  end
+
   def link_for_resource(uri)
     id = JSONModel(:resource).id_for(uri)
-    URI.join(
-      AppConfig[:frontend_proxy_url], File.join('resources', id.to_s, "edit#tree::resource_#{id}")
-    ).to_s
+    absolute_staff_url("resources/#{id}/edit#tree::resource_#{id}")
+  end
+
+  private
+
+  # AppConfig[:frontend_proxy_url] is documented without a trailing slash, and
+  # job file paths from the indexer start with "/". URI.join drops the proxy
+  # path in both cases: an absolute reference replaces the base path, and a
+  # relative reference replaces the last segment of a base that does not end
+  # in "/". Force a trailing slash on the base and a relative reference so the
+  # path (for example "/staff") is kept.
+  def absolute_staff_url(path, query = nil)
+    base = "#{AppConfig[:frontend_proxy_url].to_s.sub(%r{/+\z}, '')}/"
+    relative = path.to_s.sub(%r{\A/+}, '')
+    uri = query.nil? || query.empty? ? URI.join(base, relative) : URI.join(base, relative, query)
+    uri.to_s
   end
 end
