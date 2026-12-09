@@ -46,10 +46,34 @@ module JobsHelper
     json_model.match?(/agent|location|subject/)
   end
 
+  # Root-relative staff path for a background-job output file. The indexer
+  # stores "/jobs/:id/file/:file". The extension query is what
+  # JobsController#download_file uses to name the download.
+  def job_file_link(path, filename)
+    extension = File.extname(filename.to_s)
+    query = extension.blank? ? nil : "ext=#{ERB::Util.url_encode(extension)}"
+    staff_path(path, query)
+  end
+
   def link_for_resource(uri)
     id = JSONModel(:resource).id_for(uri)
-    URI.join(
-      AppConfig[:frontend_proxy_url], File.join('resources', id.to_s, "edit#tree::resource_#{id}")
-    ).to_s
+    staff_path("/resources/#{id}/edit", nil, "tree::resource_#{id}")
+  end
+
+  private
+
+  # Same prefix the staff routes and the job show page use. It is derived from
+  # AppConfig[:frontend_proxy_url]. The result is always a root-relative path
+  # on the host the browser is already using. Leading slashes are removed so a
+  # stored "https://..." or "//host/..." value cannot leave this host, and each
+  # segment is percent-encoded.
+  def staff_path(path, query = nil, fragment = nil)
+    prefix = AppConfig[:frontend_proxy_prefix].to_s.sub(%r{/+\z}, '')
+    segments = path.to_s.sub(%r{\A/+}, '').split('/', -1)
+    encoded = segments.map { |segment| ERB::Util.url_encode(segment) }.join('/')
+    href = "#{prefix}/#{encoded}"
+    href = "#{href}?#{query}" if query && !query.empty?
+    href = "#{href}##{fragment}" if fragment && !fragment.empty?
+    href
   end
 end
