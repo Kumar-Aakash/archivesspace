@@ -48,20 +48,12 @@ module JobsHelper
 
   def job_file_link(path, filename)
     ext = File.extname(filename.to_s)
-    url = staff_url(path)
+    url = File.join(AppConfig[:frontend_proxy_url], path)
     ext.empty? ? url : "#{url}?ext=#{ERB::Util.url_encode(ext)}"
   end
 
   def link_for_resource(uri)
     id = JSONModel(:resource).id_for(uri)
-    staff_url("resources/#{id}/edit#tree::resource_#{id}")
-  end
-
-  private
-
-  # ANW-2621: URI.join drops the proxy path (e.g. /staff) when the path starts with "/",
-  # as the job file routes stored by the indexer do, so append to the proxy URL instead.
-  def staff_url(path)
-    "#{AppConfig[:frontend_proxy_url].to_s.sub(%r{/+\z}, '')}/#{path.to_s.sub(%r{\A/+}, '')}"
+    File.join(AppConfig[:frontend_proxy_url], 'resources', id.to_s, "edit#tree::resource_#{id}")
   end
 end
